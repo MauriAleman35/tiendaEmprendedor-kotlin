@@ -16,9 +16,7 @@ import androidx.navigation.NavController
 import com.example.a1erparcialarqui.datos.DetallePedido
 import com.example.a1erparcialarqui.datos.Pedido
 import com.example.a1erparcialarqui.datos.Product
-import com.example.a1erparcialarqui.negocio.NDetallePedido
 import com.example.a1erparcialarqui.negocio.NPedido
-import com.example.a1erparcialarqui.negocio.NProduct
 import com.example.a1erparcialarqui.response.Result
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,10 +26,6 @@ import com.example.a1erparcialarqui.presentacion.navigation.Routes
 class PPedido(context: Context) {
 
     private val nPedido = NPedido(context)
-    private val nDetalle = NDetallePedido(context)
-    private val nProduct = NProduct(context)
-
-
 
     suspend fun listaPedidos(): Result<List<Pedido>> =
         nPedido.ListaPedidos()
@@ -45,12 +39,11 @@ class PPedido(context: Context) {
     suspend fun eliminarPedido(id: Long): Result<Unit> =
         nPedido.eliminarPedido(id)
 
-
     suspend fun listaDetalles(pedidoId: Long): Result<List<DetallePedido>> =
-        nDetalle.listaDetalles(pedidoId)
+        nPedido.listaDetalles(pedidoId)
 
     suspend fun listaProductos(search: String? = null): Result<List<Product>> =
-        nProduct.listaProductos(search)
+        nPedido.listaProductos(search)
 }
 
 

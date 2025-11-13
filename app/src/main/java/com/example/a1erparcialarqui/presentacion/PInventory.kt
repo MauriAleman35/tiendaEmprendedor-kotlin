@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import com.example.a1erparcialarqui.datos.Inventory
 import com.example.a1erparcialarqui.datos.Product
 import com.example.a1erparcialarqui.negocio.NInventory
-import com.example.a1erparcialarqui.negocio.NCategory
-import com.example.a1erparcialarqui.negocio.NProduct
 import com.example.a1erparcialarqui.response.Result
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,8 +26,6 @@ import kotlinx.coroutines.launch
 
 class PInventory(context: Context) {
     private val service = NInventory(context)
-    private val categoryService = NCategory(context)
-    private val productService = NProduct(context)
 
     suspend fun listaInventario(): Result<List<Inventory>> =
         withContext(Dispatchers.IO) { service.listasInventarios() }
@@ -50,10 +46,10 @@ class PInventory(context: Context) {
         withContext(Dispatchers.IO) { service.buscarProductosPorCategoria(categoryId) }
 
     suspend fun listaCategorias(): Result<List<category>> =
-        withContext(Dispatchers.IO) { categoryService.listaCategorias() }
+        withContext(Dispatchers.IO) { service.listaCategorias() }
 
     suspend fun listaProductos(): Result<List<Product>> =
-        withContext(Dispatchers.IO) { productService.listaProductos() }
+        withContext(Dispatchers.IO) { service.listaProductos() }
 }
 
 

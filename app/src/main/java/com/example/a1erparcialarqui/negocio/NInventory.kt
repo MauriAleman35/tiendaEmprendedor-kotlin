@@ -4,10 +4,15 @@ import android.content.Context
 import com.example.a1erparcialarqui.datos.DInventory
 import com.example.a1erparcialarqui.datos.Inventory
 import com.example.a1erparcialarqui.datos.Product
+import com.example.a1erparcialarqui.datos.category
 import com.example.a1erparcialarqui.response.Result
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class NInventory(context: Context) {
     private val dInventory = DInventory(context)
+    private val nProducto = NProduct(context)
+    private val nCategoria = NCategory(context)
 
     fun crearInventario(inventory: Inventory): Result<Long> {
         return try {
@@ -74,6 +79,7 @@ class NInventory(context: Context) {
             Result.Error(e.message ?: "Error al ajustar stock")
         }
     }
+
     fun incrementarStock(idProducto: Long, cantidad: Int): Result<Unit> {
         return try {
             val ok = dInventory.incrementarStock(idProducto, cantidad)
@@ -82,4 +88,15 @@ class NInventory(context: Context) {
             Result.Error(e.message ?: "Error al sumar stock")
         }
     }
+
+    // Métodos de delegación para que PInventory solo dependa de NInventory
+    suspend fun listaProductos(search: String? = null): Result<List<Product>> =
+        withContext(Dispatchers.IO) {
+            nProducto.listaProductos(search)
+        }
+
+    suspend fun listaCategorias(search: String? = null): Result<List<category>> =
+        withContext(Dispatchers.IO) {
+            nCategoria.listaCategorias(search)
+        }
 }
