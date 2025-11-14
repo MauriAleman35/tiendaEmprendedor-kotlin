@@ -50,10 +50,17 @@ class PInventory(context: Context) {
 
     suspend fun listaProductos(): Result<List<Product>> =
         withContext(Dispatchers.IO) { service.listaProductos() }
+
+    // Métodos del patrón Memento
+    suspend fun guardarEstadoActual(inventory: Inventory) =
+        withContext(Dispatchers.IO) { service.guardarEstadoActual(inventory) }
+
+    suspend fun deshacerInventario(): Result<Inventory> =
+        withContext(Dispatchers.IO) { service.deshacerCambio() }
+
+    suspend fun rehacerInventario(): Result<Inventory> =
+        withContext(Dispatchers.IO) { service.rehacerCambio() }
 }
-
-
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,26 +71,21 @@ fun InventoryScreen(
     onEdit: (Inventory) -> Unit,
     onDelete: (Inventory) -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-    var search by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<Long?>(null) }
-    var categories by remember { mutableStateOf<List<com.example.a1erparcialarqui.datos.category>>(emptyList()) }
+    var categories by remember { mutableStateOf<List<category>>(emptyList()) }
     var products by remember { mutableStateOf<List<Product>>(emptyList()) }
-    var items by remember { mutableStateOf<List<Triple<Product, com.example.a1erparcialarqui.datos.category?, Inventory>>>(emptyList()) }
+    var items by remember { mutableStateOf<List<Triple<Product, category?, Inventory>>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadTrigger by remember { mutableStateOf(0) }
 
-    // Cargar categorías y datos del inventario
     LaunchedEffect(reloadTrigger, selectedCategory) {
         loading = true
         error = null
-
         try {
-
             val catRes = pInventory.listaCategorias()
             categories = if (catRes is Result.Success) catRes.data else emptyList()
-
 
             val prodRes = if (selectedCategory != null) {
                 pInventory.buscarProductosPorCategoria(selectedCategory!!)
@@ -92,17 +94,13 @@ fun InventoryScreen(
             }
             products = if (prodRes is Result.Success) prodRes.data else emptyList()
 
-
             val invRes = pInventory.listaInventario()
             val invList = if (invRes is Result.Success) invRes.data else emptyList()
-
 
             items = invList.mapNotNull { inv ->
                 val prod = products.find { it.id == inv.productId }
                 val cat = categories.find { it.id == prod?.categoryId }
-                if (prod != null) {
-                    Triple(prod, cat, inv)
-                } else null
+                if (prod != null) Triple(prod, cat, inv) else null
             }
         } catch (e: Exception) {
             error = "Error al cargar los datos: ${e.message}"
@@ -115,7 +113,7 @@ fun InventoryScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Inventario") },
-                navigationIcon = { // <--- Este bloque es clave
+                navigationIcon = {
                     IconButton(onClick = onMenuClick) {
                         Icon(Icons.Default.Menu, contentDescription = "Menú")
                     }
@@ -130,27 +128,22 @@ fun InventoryScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
                 label = { Text("Search for products") },
                 modifier = Modifier.fillMaxWidth().padding(8.dp)
             )
             CategoryFilterDropdown(categories, selectedCategory) {
                 selectedCategory = it
-                reloadTrigger++
             }
             Spacer(Modifier.height(8.dp))
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let {
-                Text(
-                    text = it,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(16.dp)
-                )
+                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(
-                    items.filter { it.first.name.contains(search, ignoreCase = true) },
+                    items.filter { it.first.name.contains(searchQuery, ignoreCase = true) },
                     key = { it.third.id ?: 0L }
                 ) { (product, category, inventory) ->
                     InventoryListItem(
@@ -158,7 +151,10 @@ fun InventoryScreen(
                         inventory = inventory,
                         category = category?.name ?: "",
                         onEdit = { onEdit(inventory) },
-                        onDelete = { onDelete(inventory) }
+                        onDelete = {
+                            onDelete(inventory)
+                            reloadTrigger++
+                        }
                     )
                 }
             }
@@ -168,7 +164,7 @@ fun InventoryScreen(
 
 @Composable
 fun CategoryFilterDropdown(
-    categories: List<com.example.a1erparcialarqui.datos.category>,
+    categories: List<category>,
     selectedCategory: Long?,
     onCategorySelected: (Long?) -> Unit
 ) {
@@ -195,16 +191,12 @@ fun InventoryListItem(
     onDelete: () -> Unit
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Icono placeholder
             Box(
-                Modifier
-                    .size(48.dp)
+                Modifier.size(48.dp)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), shape = MaterialTheme.shapes.medium),
                 contentAlignment = Alignment.Center
             ) {
@@ -215,11 +207,7 @@ fun InventoryListItem(
                 Text(product.name, style = MaterialTheme.typography.titleMedium)
                 Text(category, style = MaterialTheme.typography.bodySmall)
                 val stockColor = if (inventory.quantity < 10) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                Text(
-                    "${inventory.quantity} in stock",
-                    color = stockColor,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Text("${inventory.quantity} in stock", color = stockColor, style = MaterialTheme.typography.bodyMedium)
                 if (inventory.quantity < 10) Text("Low stock", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Row {
@@ -246,6 +234,7 @@ fun InventoryFormScreen(
     var saving by remember { mutableStateOf(false) }
     var products by remember { mutableStateOf<List<Product>>(emptyList()) }
     var productsLoading by remember { mutableStateOf(true) }
+    var mementoMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         productsLoading = true
@@ -254,6 +243,51 @@ fun InventoryFormScreen(
         productsLoading = false
         if (inventoryToEdit != null) {
             selectedProduct = products.find { it.id == inventoryToEdit.productId }
+        }
+    }
+
+    fun saveSnapshot() {
+        scope.launch {
+            if (inventoryToEdit != null) {
+                pInventory.guardarEstadoActual(inventoryToEdit)
+                mementoMessage = "✓ Estado guardado"
+            } else {
+                mementoMessage = "⚠ Solo se puede guardar estado al editar"
+            }
+        }
+    }
+
+    fun undoChanges() {
+        scope.launch {
+            when (val result = pInventory.deshacerInventario()) {
+                is Result.Success -> {
+                    val restored = result.data
+                    selectedProduct = products.find { it.id == restored.productId }
+                    quantity = restored.quantity.toString()
+                    location = restored.location ?: ""
+                    mementoMessage = "✓ Cambios deshechos"
+                }
+                is Result.Error -> {
+                    mementoMessage = "⚠ ${result.message}"
+                }
+            }
+        }
+    }
+
+    fun redoChanges() {
+        scope.launch {
+            when (val result = pInventory.rehacerInventario()) {
+                is Result.Success -> {
+                    val restored = result.data
+                    selectedProduct = products.find { it.id == restored.productId }
+                    quantity = restored.quantity.toString()
+                    location = restored.location ?: ""
+                    mementoMessage = "✓ Cambios rehechos"
+                }
+                is Result.Error -> {
+                    mementoMessage = "⚠ ${result.message}"
+                }
+            }
         }
     }
 
@@ -279,10 +313,58 @@ fun InventoryFormScreen(
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(if (inventoryToEdit == null) "Agregar Inventario" else "Editar Inventario") }) }) { padding ->
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(if (inventoryToEdit == null) "Agregar Inventario" else "Editar Inventario") },
+            actions = {
+                if (inventoryToEdit != null) {
+                    IconButton(onClick = ::saveSnapshot) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Guardar snapshot",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        )
+    }) { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
             Card(modifier = Modifier.widthIn(max = 400.dp).padding(16.dp), elevation = CardDefaults.cardElevation(8.dp)) {
                 Column(Modifier.padding(16.dp)) {
+                    if (inventoryToEdit != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(onClick = ::saveSnapshot, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Guardar", style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedButton(onClick = ::undoChanges, modifier = Modifier.weight(1f)) {
+                                Text("← Deshacer", style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedButton(onClick = ::redoChanges, modifier = Modifier.weight(1f)) {
+                                Text("Rehacer →", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+
+                        mementoMessage?.let { msg ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (msg.startsWith("✓"))
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    else
+                                        MaterialTheme.colorScheme.errorContainer
+                                )
+                            ) {
+                                Text(text = msg, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+
                     Text("Producto", style = MaterialTheme.typography.labelMedium)
                     if (productsLoading) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -324,3 +406,4 @@ fun InventoryFormScreen(
         }
     }
 }
+

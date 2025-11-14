@@ -88,7 +88,6 @@ fun AppNavGraph(
             composable(Routes.INVENTORY) {
                 val inventoryToEdit = remember { mutableStateOf<com.example.a1erparcialarqui.datos.Inventory?>(null) }
                 val showForm = remember { mutableStateOf(false) }
-                val reloadTrigger = remember { mutableStateOf(0) }
 
                 InventoryScreen(
                     pInventory = pInventory,
@@ -98,7 +97,6 @@ fun AppNavGraph(
                     onDelete = { inv ->
                         scope.launch {
                             pInventory.eliminarInventario(inv.id ?: return@launch)
-                            reloadTrigger.value++
                         }
                     }
                 )
@@ -109,7 +107,6 @@ fun AppNavGraph(
                         inventoryToEdit = inventoryToEdit.value,
                         onSaved = {
                             showForm.value = false
-                            reloadTrigger.value++
                         },
                         onCancel = { showForm.value = false }
                     )
